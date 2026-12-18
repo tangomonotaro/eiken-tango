@@ -162,9 +162,11 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline
 @keyframes pop{0%{transform:scale(.8)}60%{transform:scale(1.08)}100%{transform:scale(1)}}
 @media (prefers-reduced-motion:reduce){.feedback .combo-badge.milestone{animation:none}}
 .feedback .verdict{font-size:1.15rem;font-weight:800;margin-bottom:6px}
-.feedback .ex{margin-top:8px}
+.feedback .ex{margin-top:8px;display:flex;align-items:flex-start;gap:10px}
+.feedback .ex-text{flex:1;min-width:0}
 .feedback .ex-en{font-weight:700}
 .feedback .ex-ja{color:var(--sub);font-size:.92rem}
+.feedback .example-speak{margin-left:0;margin-top:-4px}
 .next-btn{width:100%;min-height:56px;border:0;border-radius:16px;background:var(--primary);color:var(--primary-ink);font-size:1.1rem;font-weight:800;margin-top:16px;display:none}
 .next-btn.show{display:block;box-shadow:0 10px 22px rgba(14,60,52,.22);
   scroll-margin-bottom:calc(96px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
@@ -3692,10 +3694,13 @@ function renderFeedback(fbData){
     (chips ? '<div class="chip-row">' + chips + "</div>" : "") +
     '<div class="verdict">' + (fbData.ok ? "○ 正解　" : "正解は　") +
       esc(w.w) + " ＝ " + esc(w.m) + "（" + esc(w.p) + "）</div>" +
-    '<div class="ex"><span class="ex-en">' + esc(w.e) + '</span><br>' +
-    '<span class="ex-ja">' + esc(w.j) + "</span></div>" +
+    '<div class="ex"><div class="ex-text"><span class="ex-en">' + esc(w.e) + '</span><br>' +
+    '<span class="ex-ja">' + esc(w.j) + '</span></div>' +
+    '<button type="button" class="mini-speak example-speak" id="speak-example" ' +
+      'aria-label="例文を聞く" title="例文を聞く">🔊</button></div>' +
     '<div style="margin-top:8px;font-size:.88rem;color:var(--sub)">' +
       esc(fbData.nextInfo) + "</div>";
+  $("speak-example").addEventListener("click", function(){ speak(w.e); });
 }
 function finishAnswer(ok, btn){
   var s = session, w = s.current, isReview = s.currentItem.review;
