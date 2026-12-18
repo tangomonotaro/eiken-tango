@@ -434,23 +434,16 @@ nav button.on{color:var(--primary)}
     </div>
 
     <div class="card guide-card" id="save-guide-card">
-      <h2>iPhoneで開きやすく保存する方法</h2>
-      <p>このアプリはログイン不要で、そのまま使えます。Safariの「ホーム画面に追加」で作ったアイコンから開くと、別のログイン画面になってしまうことがあります。そのアイコンは長押しして削除して大丈夫です（学習記録は消えません）。代わりに、次のどちらかで保存してください。</p>
-      <h3>方法1：Safariのお気に入りに入れる（簡単）</h3>
+      <h2>iPhoneのホーム画面に置く方法</h2>
+      <p>このアプリはログイン不要で、そのまま使えます。ホーム画面にまるぽんのアイコンを置くと、アプリのように全画面で開けます。</p>
       <ol class="guide-steps">
         <li>Safariでこのアプリを開く</li>
         <li>画面下の共有ボタン（四角から矢印が出ているアイコン）を押す</li>
-        <li>「ブックマークを追加」を選び、場所を「お気に入り」にして保存</li>
-        <li>次からは、Safariで新しいタブを開いたときに出るお気に入りから開く</li>
+        <li>「ホーム画面に追加」を選ぶ</li>
+        <li>名前が「英検たんご」になっていることを確認して「追加」を押す</li>
+        <li>次からは、ホーム画面のまるぽんアイコンから開く</li>
       </ol>
-      <h3>方法2：ホーム画面のアイコンから直接開く</h3>
-      <ol class="guide-steps">
-        <li>受け取ったリンクを長押ししてコピーする</li>
-        <li>「ショートカット」アプリを開き、右上の「＋」を押す</li>
-        <li>「アクションを追加」で「URLを開く」を選び、コピーしたリンクを貼り付ける</li>
-        <li>名前を「英検たんご」にして、共有ボタンから「ホーム画面に追加」を選ぶ</li>
-      </ol>
-      <div class="guide-note">学習記録・ニックネーム・XPは開き方ごとに分かれて保存されます。記録が分かれないよう、毎回同じ方法（お気に入り、またはショートカットのアイコン）から開いてください。</div>
+      <div class="guide-note">学習記録・ニックネーム・XPは開き方ごとに分かれて保存されます。記録が分かれないよう、アイコンを作った後は毎回そのアイコンから開いてください。</div>
     </div>
   </section>
 
@@ -2615,6 +2608,8 @@ function ensureAudio(){
     return audioCtx;
   }catch(e){ return null; }
 }
+/* iPhoneではタップをきっかけに音声を有効化する必要があるため、画面タップのたびに再開を試みる */
+document.addEventListener("pointerdown", function(){ ensureAudio(); }, { passive:true });
 /* notes: [周波数, 開始までの秒, 長さ秒, グライド先周波数(任意), 音量倍率(任意)] */
 function playNotes(notes, type, peak){
   var ctx = ensureAudio();
@@ -2635,20 +2630,36 @@ function playNotes(notes, type, peak){
     });
   }catch(e){}
 }
-function playCorrectSound(){ /* ピコンと上がる明るい2音＋きらめき */
-  playNotes([[1046.5, 0, 0.16], [1568, 0.07, 0.24]], "sine", 0.10);
-  playNotes([[2093, 0.07, 0.18]], "triangle", 0.035);
+var correctSoundStep = 0;
+function playCorrectSound(combo){ /* 正解のたびに鳴る。連続正解で少しずつ音程が上がり、飽きにくい */
+  var scale = [880, 987.77, 1046.5, 1174.66, 1318.5, 1568, 1760, 2093];
+  var step = Math.min(Math.max((combo || 1) - 1, 0), scale.length - 2);
+  if(!combo) step = correctSoundStep++ % (scale.length - 1);
+  var base = scale[step], next = scale[step + 1];
+  playNotes([[base, 0, 0.16], [next, 0.07, 0.26]], "triangle", 0.16);
+  playNotes([[base * 2, 0.07, 0.18]], "sine", 0.045);
 }
 function playComboSound(){ /* コンボ・レベルアップ・バッジ：少し華やかな上昇アルペジオ */
   playNotes([[1046.5, 0, 0.18], [1318.5, 0.06, 0.18], [1568, 0.12, 0.2],
-             [2093, 0.18, 0.34]], "sine", 0.10);
-  playNotes([[2637, 0.18, 0.26]], "triangle", 0.03);
+             [2093, 0.18, 0.34]], "triangle", 0.15);
+  playNotes([[2637, 0.18, 0.26]], "sine", 0.04);
 }
-function playCompleteSound(){ /* セット完了：短いファンファーレ風（低得点でも前向きに） */
-  playNotes([[523.25, 0, 0.22], [659.25, 0.11, 0.22], [783.99, 0.22, 0.24],
-             [1046.5, 0.34, 0.52], [1318.5, 0.34, 0.52, null, 0.65],
-             [1568, 0.34, 0.52, null, 0.45]], "triangle", 0.11);
-  playNotes([[2093, 0.46, 0.3]], "sine", 0.04);
+function playCompleteSound(pct){ /* 10問完了：正解音とは違うファンファーレ。得点で少し変える */
+  if(pct >= 100){
+    playNotes([[523.25, 0, 0.2], [659.25, 0.1, 0.2], [783.99, 0.2, 0.22],
+               [1046.5, 0.31, 0.3], [1318.5, 0.43, 0.3], [1568, 0.55, 0.62],
+               [2093, 0.55, 0.62, null, 0.55]], "triangle", 0.16);
+    playNotes([[2637, 0.67, 0.36], [3135.96, 0.79, 0.42]], "sine", 0.045);
+  }else if(pct >= 60){
+    playNotes([[523.25, 0, 0.22], [659.25, 0.11, 0.22], [783.99, 0.22, 0.24],
+               [1046.5, 0.34, 0.56], [1318.5, 0.34, 0.56, null, 0.65],
+               [1568, 0.34, 0.56, null, 0.45]], "triangle", 0.16);
+    playNotes([[2093, 0.48, 0.32]], "sine", 0.05);
+  }else{
+    playNotes([[587.33, 0, 0.24], [783.99, 0.13, 0.24],
+               [987.77, 0.26, 0.5], [1174.66, 0.26, 0.5, null, 0.55]], "triangle", 0.14);
+    playNotes([[1568, 0.4, 0.3]], "sine", 0.04);
+  }
 }
 function playWrongSound(){ /* 不正解：ブザーではなく、ごく柔らかい短い音 */
   playNotes([[392, 0, 0.22, 349.23]], "sine", 0.035);
@@ -3782,7 +3793,7 @@ function finishAnswer(ok, btn){
     if(milestone || leveledUp || newBadgesNow.length){
       playComboSound(); celebrate("combo");
     }else{
-      playCorrectSound(); celebrate("correct");
+      playCorrectSound(s.combo); celebrate("correct");
     }
   }else{
     playWrongSound();
@@ -3861,7 +3872,7 @@ function showResult(){
     checkGoalAndMission();
     checkBadges(false);
     saveState();
-    playCompleteSound();
+    playCompleteSound(pct);
     celebrate("complete");
   }
 
