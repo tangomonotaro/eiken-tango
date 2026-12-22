@@ -3090,7 +3090,15 @@ function renderHome(){
       : "復習期限の単語はありません。新しい単語を" + n + "問1セットで出題します";
 
   var counts = { unseen:0, learning:0, weak:0, mastered:0 };
-  words.forEach(function(w){ counts[masteryOf(w.w)]++; });
+  var masteryPoints = 0, almostMastered = 0;
+  words.forEach(function(w){
+    counts[masteryOf(w.w)]++;
+    var r = rec(w.w);
+    if(r && r.seen){
+      masteryPoints += r.level || 0;
+      if(r.level === 3) almostMastered++;
+    }
+  });
   $("mastery-bar").innerHTML =
     '<i class="b-mastered" style="width:' + counts.mastered/words.length*100 + '%"></i>' +
     '<i class="b-learning" style="width:' + counts.learning/words.length*100 + '%"></i>' +
@@ -3100,7 +3108,9 @@ function renderHome(){
     '<span><i class="dot" style="background:var(--good)"></i>定着 <b>' + counts.mastered + '</b></span>' +
     '<span><i class="dot" style="background:var(--primary)"></i>学習中 <b>' + counts.learning + '</b></span>' +
     '<span><i class="dot" style="background:var(--accent)"></i>苦手 <b>' + counts.weak + '</b></span>' +
-    '<span><i class="dot" style="background:var(--line)"></i>未学習 <b>' + counts.unseen + '</b></span>';
+    '<span><i class="dot" style="background:var(--line)"></i>未学習 <b>' + counts.unseen + '</b></span>' +
+    '<div style="flex-basis:100%">習熟ポイント 合計 <b>' + masteryPoints +
+    '</b>（正解で+1・不正解で-1）・ 定着まであと1回 <b>' + almostMastered + '</b>語</div>';
 
   renderNicknameCard();
   renderResumeBox();
@@ -3817,6 +3827,7 @@ function finishAnswer(ok, btn){
   if(s.locked) return; /* 二重タップで記録・XPが二重加算されないように */
   s.locked = true;
   var wasWeak = masteryOf(w.w) === "weak";
+  var levelBefore = rec(w.w) ? (rec(w.w).level || 0) : 0;
   var xpBefore = s.xpEarned, levelUpsBefore = s.levelUps.length;
   recordAnswer(w.w, ok);
 
@@ -3864,6 +3875,18 @@ function finishAnswer(ok, btn){
     nextInfo = "セットの最後に、復習問題でもう一度出てくるよ（復習期限は今日）";
   }else{
     nextInfo = "今日の復習に入れておいたよ。あとで苦手復習でも確認できるよ";
+  }
+  /* 習熟レベルの変化を見えるようにする（区分が変わらなくても前進が分かる） */
+  if(ok && r.level >= 4 && levelBefore < 4){
+    nextInfo += " ・ 習熟度 Lv" + levelBefore + " → Lv" + r.level + "、定着！";
+  }else if(ok && r.level >= 4){
+    nextInfo += " ・ 習熟度 Lv" + r.level + "（定着）";
+  }else if(ok){
+    nextInfo += " ・ 習熟度 Lv" + levelBefore + " → Lv" + r.level +
+      "（定着まであと" + (4 - r.level) + "回）";
+  }else{
+    nextInfo += " ・ 習熟度 Lv" + r.level + "（次に正解するとLv" +
+      Math.min(5, r.level + 1) + "）";
   }
   /* 今日の活動を記録（ミッション判定用） */
   var act = todayActivity();
@@ -4191,7 +4214,8 @@ function renderList(){
       '<span class="w">' + esc(w.w) + '</span><span class="p">' + esc(w.p) + '</span>' +
       (w.g === 3 ? '<span class="grade-badge">3級</span>' : '') +
       '<span class="m">' + esc(w.m) + '</span>' +
-      '<span class="badge ' + m + '">' + MASTERY_LABEL[m] + "</span>" +
+      '<span class="badge ' + m + '">' + MASTERY_LABEL[m] +
+      (r && r.seen ? " Lv" + (r.level || 0) : "") + "</span>" +
       '<button class="mini-speak" data-speak="' + esc(w.w) + '" aria-label="発音">🔊</button></div>' +
       '<div class="detail"><span class="ex-en">' + esc(w.e) + "</span><br>" + esc(w.j) +
       (due ? '<br>' + due + " に復習" : "") + familyHTML(w, true) + "</div></div>";
@@ -4223,12 +4247,15 @@ function renderStats(){
   var grade = currentGrade();
   var words = courseWords(grade);
   var learned = words.filter(function(w){ var r = rec(w.w); return r && r.seen; }).length;
+  var correctWords = words.filter(function(w){ var r = rec(w.w); return r && r.correct > 0; }).length;
   var items = [
     [dueWords(grade).length + "語", "今日の復習（" + gradeLabel(grade) + "）"],
     [todayCount + "問", "今日の学習"],
     [streakDays() + "日", "連続学習"],
     [tot.total ? Math.round(tot.correct / tot.total * 100) + "%" : "—", "通算正答率"],
     [tot.total + "問", "通算の回答数"],
+    [tot.correct + "問", "通算正解数（延べ）"],
+    [correctWords + "語", "正解した単語（種類・" + gradeLabel(grade) + "）"],
     [learned + " / " + words.length.toLocaleString("ja-JP") + "語", "学習した単語（" + gradeLabel(grade) + "）"],
     [state.setHistory.length + "セット", "完了したセット"],
     [state.setHistory.length
